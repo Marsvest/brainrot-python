@@ -24,4 +24,7 @@ PRESETS = [RINGS, TRAPS, SHAFT, MULTI, SMASH, COMET, LASERS, HERO,
            PLINKO, POLYGON, CHAIN, RACE, PAINT, NEON, SPIRO, PENDULUM, SAND, DVD]
 
 def by_id(pid):
-    return next((p for p in PRESETS if p['id'] == pid), PRESETS[0])
+    preset = next((p for p in PRESETS if p['id'] == pid), None)
+    if preset is None:  # молчаливый первый пресет маскировал бы опечатку
+        raise ValueError(f'неизвестный пресет {pid!r}; доступные: {", ".join(p["id"] for p in PRESETS)}')
+    return preset
