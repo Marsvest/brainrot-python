@@ -7,12 +7,21 @@ from PIL import Image
 from .stage import Stage, AREAS
 from .audio import Sound, write_wav
 
+def relax_output():
+    """При перенаправлении вывода (файл, пайп, сервер) кодировка может не содержать «×» и кириллицы —
+    заменять символы, а не ронять рендер на печати."""
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, 'reconfigure'):
+            stream.reconfigure(errors='replace')
+
 def render_video(preset, params, seed, *, seconds=10, fps=30, res=(1080, 1920), ss=2,
                  area='full', glow=0.55, bg='black', title='', counters=False, speed=1,
                  sound=True, out='out.mp4', quiet=False):
     ff = shutil.which('ffmpeg')
     if not ff:
         sys.exit('ffmpeg не найден в PATH. Установи его (https://ffmpeg.org) и повтори.')
+    if not quiet:
+        relax_output()
     stage = Stage(audio=Sound(seed) if sound else None, ss=ss)
     st = stage.settings
     st['glow'] = glow; st['bg'] = bg; st['title'] = title
