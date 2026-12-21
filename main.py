@@ -10,19 +10,21 @@ def add_param_flags(ap, preset):
     for p in preset['params']:
         key = p['key']
         t = p['type']
+        common = dict(dest='p_' + key)  # свой dest: ключ параметра может совпасть с dest сервисного флага (--sim → speed)
+        val = dict(common, metavar=key.upper())  # metavar — прежний, чтобы --help не менялся
         try:
             if t == 'range':
                 typ = int if (p.get('step') or 1) >= 1 else float
-                ap.add_argument(f'--{key}', type=typ, default=p['def'],
+                ap.add_argument(f'--{key}', **val, type=typ, default=p['def'],
                                 help=f'{p["label"]} ({p["min"]}–{p["max"]})')
             elif t == 'toggle':
-                ap.add_argument(f'--{key}', action='store_true', default=None, help=f'{p["label"]} (вкл)')
-                ap.add_argument(f'--no-{key}', dest=key, action='store_false', help=f'{p["label"]} (выкл)')
+                ap.add_argument(f'--{key}', **common, action='store_true', default=None, help=f'{p["label"]} (вкл)')
+                ap.add_argument(f'--no-{key}', dest=common['dest'], action='store_false', help=f'{p["label"]} (выкл)')
             elif t == 'select':
-                ap.add_argument(f'--{key}', choices=[v for v, _ in p['options']], default=p['def'],
+                ap.add_argument(f'--{key}', **common, choices=[v for v, _ in p['options']], default=p['def'],  # варианты — сам metavar
                                 help=f'{p["label"]}: {", ".join(v for v, _ in p["options"])}')
             else:  # color / text
-                ap.add_argument(f'--{key}', type=str, default=p['def'], help=f'{p["label"]}')
+                ap.add_argument(f'--{key}', **val, type=str, default=p['def'], help=f'{p["label"]}')
         except argparse.ArgumentError:
             # collision with a service flag — the parameter remains with the default value (as in the web version)
             print(f'warning: flag --{key} of preset "{preset["id"]}" conflicts with a service flag', file=sys.stderr)
@@ -64,7 +66,7 @@ def main(argv=None):
 
     params = defaults(preset)
     for p in preset['params']:
-        v = getattr(ns, p['key'])
+        v = getattr(ns, 'p_' + p['key'])
         if v is not None and v != p['def']:
             params[p['key']] = clamp(preset, p['key'], v) if p['type'] == 'range' else v
     try:

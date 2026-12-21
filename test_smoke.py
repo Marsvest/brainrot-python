@@ -130,6 +130,10 @@ out = render_video(by_id('dvd'), defaults(by_id('dvd')), 1, seconds=0.6, fps=30,
 check('пайплайн: mp4 создан', os.path.exists(out) and os.path.getsize(out) > 1000)
 os.remove(out)
 
+# --- CLI: флаги параметров не пересекаются с сервисными dest (--sim → speed, --crop → area)
+import main as cli
+ns = cli.build_parser(by_id('dvd')).parse_args(['dvd', '--speed', '500', '--sim', '2', '--area', 'full', '--crop', 'half'])
+check('cli: --speed/--sim и --area/--crop независимы', ns.p_speed == 500 and ns.speed == 2 and ns.p_area == 'full' and ns.area == 'half')
 print()
 if fails:
     print('ПРОВАЛЕНО:', ', '.join(fails))
