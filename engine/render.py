@@ -40,7 +40,8 @@ def render_video(preset, params, seed, *, seconds=10, fps=30, res=(1080, 1920), 
     proc = subprocess.Popen(
         [ff, '-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24',
          '-s', f'{ex_w}x{ex_h}', '-r', str(fps), '-i', '-',
-         '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p', tmp],
+         '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p',
+         '-movflags', '+faststart', tmp],  # moov в начале: иначе mp4 не читается из pipe (Video.ffmpeg)
         stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
 
     def frame_bytes():
@@ -79,7 +80,7 @@ def render_video(preset, params, seed, *, seconds=10, fps=30, res=(1080, 1920), 
         write_wav(wav_path, stage.audio.render(total / fps), stage.audio.sr)
         mux = subprocess.run(
             [ff, '-y', '-loglevel', 'error', '-i', tmp, '-i', wav_path,
-             '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', out],
+             '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', out],
             capture_output=True, text=True)
         if mux.returncode != 0:
             raise RuntimeError(f'ffmpeg (мукс) упал:\n{mux.stderr}\n(промежуточные файлы сохранены: {tmp}, {wav_path})')
