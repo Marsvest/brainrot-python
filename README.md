@@ -31,7 +31,7 @@ The «streamer on top, satisfying loop on bottom» format keeps viewers watching
 |---|---|---|
 | Implementation | vanilla JS + Canvas 2D, Vite | Python + Pillow + numpy, MP4 via ffmpeg |
 | Rendering | live in the browser, records in real time | offline CLI, faster than real time, headless |
-| Interface | web UI: sliders, shareable links, favorites, PWA | every preset parameter is a CLI flag |
+| Interface | web UI: sliders, shareable links, favorites, PWA | every preset parameter is a CLI flag or a `render()` keyword |
 | Use it for | interactive tweaking, screenshots from the browser | batch rendering, CI, servers, scripted pipelines |
 | Shared | the same 18 presets, the same physics (fixed 1/120 s step), the same params and seeded RNG — fidelity to the original is [measured per preset](#python-vs-js) | |
 
@@ -67,7 +67,7 @@ Every preset has 8–17 settings (sliders, colors, toggles, dropdowns) — each 
 - 🎬 **Offline MP4 rendering** 1080×1920 (any `--res`), 30 or 60 fps, any duration, H.264 + synthesized sound via ffmpeg. Frame area: full, square, or bottom-half only 1080×960.
 - 🌱 **Seeds**: the same «preset + parameters + seed» always render the exact same video — pixel for pixel, run after run (text needs the fonts from `fetch_fonts.py`; without them the fallback font differs between machines).
 - 🔊 **Sound** synthesized on the fly (impacts, notes) and muxed into the MP4; `--no-sound` to opt out.
-- ⛶ Every preset parameter is a **CLI flag** (`--gravity`, `--palette`, `--ballR`…) — easy to script and batch.
+- ⛶ Every preset parameter is a **CLI flag** (`--gravity`, `--palette`, `--ballR`…) — or a keyword argument of `render()` in the [Python API](#use-as-a-library).
 - ✨ Glow (bloom), particles, trails, screen shake, 4 backgrounds, counters and a title overlay.
 - 🖼️ **Super-sampling** (`--ss 2/3`) for anti-aliased edges, faster than real time on a laptop CPU.
 - 🐍 Pure **Python + Pillow + numpy**: no Node, no browser, no GPU required. CI-friendly.
@@ -96,7 +96,7 @@ python main.py <preset> [flags]
 |---|---|
 | `--seed N` | RNG seed (same seed = same video) |
 | `--seconds`, `--fps` | duration in seconds, frame rate |
-| `--res WxH` | resolution (default `1080x1920`) |
+| `--res WxH` | resolution (default: the frame area size — `1080x1920` for `--crop full`) |
 | `--ss 1..3` | super-sampling anti-aliasing (1 fast, 2–3 pretty) |
 | `--crop full\|square\|half` | frame area |
 | `--glow 0..1`, `--bg black\|violet\|space\|grid` | bloom strength, background |
@@ -105,6 +105,24 @@ python main.py <preset> [flags]
 | `--no-sound`, `--out FILE` | mute, output path (`zalip_<preset>_<seed>.mp4` by default) |
 
 Every preset's own settings are flags too — `python main.py plinko --help` lists them.
+
+### Use as a library
+
+```python
+from brainrot import render
+
+clip = render('plinko', seed=42)          # Video with the finished MP4 in memory — no file
+clip = render('plinko', out='x.mp4')      # or on disk: Video.path is set, data is None
+clip.data                                  # MP4 bytes (H.264 + AAC)
+
+# «streamer on top, satisfying loop on bottom»: the clip is input 0, streamed to ffmpeg over stdin
+loop = render('plinko', crop='half', seconds=30)   # 1080×960; render at least as long as the other video
+loop.ffmpeg('-i', 'streamer.mp4',
+            '-filter_complex', '[1:v]scale=1080:960[top];[top][0:v]vstack[v];[0:a][1:a]amix=inputs=2:duration=first[a]',
+            '-map', '[v]', '-map', '[a]', '-shortest', out='final.mp4')
+```
+
+Keyword names are the CLI flag names (`--sim` → `sim`, `--crop` → `crop`); a preset's own settings are plain keyword arguments with the same camelCase keys as its flags (`ballR=8`, `palette='neon'`). An unknown preset or parameter, an invalid dropdown value or a value outside a slider's range raises `ValueError`; an ffmpeg failure raises `RuntimeError` instead of exiting the process. `Video.ffmpeg(*args, out=None)` runs `ffmpeg -i <clip> *args` — without `out` the result is a new `Video` in memory. A clip fed over stdin can't be looped by ffmpeg: render enough `seconds` and cut with `-shortest`.
 
 ## Python vs JS
 
@@ -178,6 +196,7 @@ engine/      stage.py (loop, background, glow, overlays), physics, fx (particles
              audio (synthesis), rng, color, params (defaults, seeded random), render (MP4 muxing)
 presets/     one module per preset + shared ring_core.py and seg_ring.py
 main.py      CLI entry point
+brainrot.py  library API: render() → Video (in memory or file), Video.ffmpeg() to glue clips
 render_all.py / test_smoke.py / fetch_fonts.py
 compare/     JS vs Python frame-by-frame comparison harness (dev tool, not required to render)
 ```

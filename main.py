@@ -2,8 +2,9 @@
 import argparse
 import sys
 
-from engine.params import defaults, clamp
-from engine.render import render_video
+from brainrot import render
+from engine.params import resolve
+from engine.render import relax_output
 from presets import PRESETS, by_id
 
 def add_param_flags(ap, preset):
@@ -37,7 +38,7 @@ def build_parser(preset=None):
     ap.add_argument('--seed', type=int, default=1, help='сид генератора (одинаковый сид = одинаковое видео)')
     ap.add_argument('--seconds', type=float, default=10, help='длительность, с')
     ap.add_argument('--fps', type=int, default=30, help='частота кадров')
-    ap.add_argument('--res', default='1080x1920', help='разрешение WxH')
+    ap.add_argument('--res', default=None, help='разрешение WxH (по умолчанию — размер области кадра)')
     ap.add_argument('--ss', type=int, default=2, help='суперсэмплинг (антиалиасинг): 1 — быстро, 2/3 — качественно')
     ap.add_argument('--crop', dest='area', choices=['full', 'square', 'half'], default='full', help='область кадра')
     ap.add_argument('--glow', type=float, default=0.55, help='сила свечения (bloom)')
@@ -53,10 +54,7 @@ def build_parser(preset=None):
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
-    # при перенаправлении вывода (в файл, пайп) кодировка консоли может не содержать «×» — не падать на печати
-    for stream in (sys.stdout, sys.stderr):
-        if hasattr(stream, 'reconfigure'):
-            stream.reconfigure(errors='replace')
+    relax_output()  # кодировка консоли может не содержать «×»/кириллицы — не падать на печати (usage, прогресс)
     # флаги пресета зависят от пресета: сначала узнаём пресет, потом строим полный парсер
     ap0 = argparse.ArgumentParser(add_help=False)
     ap0.add_argument('preset', nargs='?', choices=[p['id'] for p in PRESETS], default='plinko')
@@ -64,22 +62,25 @@ def main(argv=None):
     preset = by_id(ns0.preset)
     ns = build_parser(preset).parse_args(argv)
 
-    params = defaults(preset)
-    for p in preset['params']:
-        v = getattr(ns, 'p_' + p['key'])
-        if v is not None and v != p['def']:
-            params[p['key']] = clamp(preset, p['key'], v) if p['type'] == 'range' else v
+    overrides = {p['key']: getattr(ns, 'p_' + p['key']) for p in preset['params']
+                 if getattr(ns, 'p_' + p['key']) is not None}
+    res = None
+    if ns.res:
+        try:
+            w, h = (int(x) for x in ns.res.lower().split('x'))
+            if w <= 0 or h <= 0:
+                raise ValueError
+        except ValueError:
+            raise SystemExit(f'--res: ожидалось разрешение WxH (например 1080x1920), получено {ns.res!r}')
+        res = (w, h)
     try:
-        w, h = (int(x) for x in ns.res.lower().split('x'))
-        if w <= 0 or h <= 0:
-            raise ValueError
-    except ValueError:
-        raise SystemExit(f'--res: ожидалось разрешение WxH (например 1080x1920), получено {ns.res!r}')
-    out = ns.out or f'zalip_{ns.preset}_{ns.seed}.mp4'
+        resolve(preset, overrides)  # проверка параметров — чистое сообщение, без трейсбека
+    except ValueError as e:
+        raise SystemExit(str(e))
     try:
-        render_video(preset, params, ns.seed, seconds=ns.seconds, fps=ns.fps, res=(w, h),
-                     ss=ns.ss, area=ns.area, glow=ns.glow, bg=ns.bg, title=ns.title,
-                     counters=ns.counters, speed=ns.speed, sound=ns.sound, out=out)
+        render(ns.preset, **overrides, seed=ns.seed, seconds=ns.seconds, fps=ns.fps, res=res, ss=ns.ss,
+               crop=ns.area, glow=ns.glow, bg=ns.bg, title=ns.title, counters=ns.counters, sim=ns.speed,
+               sound=ns.sound, out=ns.out or f'zalip_{ns.preset}_{ns.seed}.mp4')
     except RuntimeError as e:  # ffmpeg
         raise SystemExit(str(e))
 

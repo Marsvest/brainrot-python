@@ -130,10 +130,40 @@ out = render_video(by_id('dvd'), defaults(by_id('dvd')), 1, seconds=0.6, fps=30,
 check('пайплайн: mp4 создан', os.path.exists(out) and os.path.getsize(out) > 1000)
 os.remove(out)
 
+# --- библиотечный API (brainrot.py): клип в памяти, проверки, склейка через ffmpeg
+from brainrot import render
+def _fails(exc, fn):
+    try:
+        fn()
+    except exc:
+        return True
+    return False
+v = render('dvd', seconds=0.4, res=(360, 640), ss=1)
+check('api: без out — mp4 в памяти, файла нет', v.data is not None and len(v.data) > 1000 and v.path is None and v.size == (360, 640))
+check('api: res по умолчанию — размер области crop', render('dvd', seconds=0.1, crop='half', ss=1).size == (1080, 960))
+check('api: неизвестный пресет → ValueError', _fails(ValueError, lambda: render('plinkoo')))
+check('api: неизвестный параметр → ValueError', _fails(ValueError, lambda: render('dvd', speeed=1)))
+check('api: выход за диапазон → ValueError', _fails(ValueError, lambda: render('dvd', speed=999999)))
+check('api: speed — параметр пресета, а не множитель симуляции', _fails(ValueError, lambda: render('dvd', speed=1)))  # min 100
+check('api: недопустимый select → ValueError', _fails(ValueError, lambda: render('dvd', area='nope')))
+svc = set(render.__code__.co_varnames[:render.__code__.co_argcount])
+check('api: ключи параметров не совпадают с аргументами render', all(p['key'] not in svc for pr in PRESETS for p in pr['params']))
+streamer = ('-t', '1', '-f', 'lavfi', '-i', 'testsrc=size=360x640:rate=30')  # конечный: vstack повторяет последний кадр лупа, бесконечный вход не кончится
+glued = v.ffmpeg(*streamer, '-filter_complex', '[1:v][0:v]vstack', '-shortest')
+check('api: Video.ffmpeg — склейка в память (клип из stdin)', glued.data is not None and len(glued.data) > 1000 and glued.path is None)
+v = render('dvd', seconds=0.2, res=(360, 640), ss=1, out='_api.mp4')
+check('api: с out — файл, data пуст', v.data is None and v.path == '_api.mp4' and os.path.getsize('_api.mp4') > 1000)
+v.ffmpeg(*streamer, '-filter_complex', '[1:v][0:v]vstack', '-shortest', out='_glued.mp4')
+check('api: Video.ffmpeg — склейка файла в файл', os.path.getsize('_glued.mp4') > 1000)
+os.remove('_api.mp4')
+os.remove('_glued.mp4')
+check('api: падение ffmpeg → RuntimeError, а не SystemExit', _fails(RuntimeError, lambda: glued.ffmpeg('-bad-flag')))
+
 # --- CLI: флаги параметров не пересекаются с сервисными dest (--sim → speed, --crop → area)
 import main as cli
 ns = cli.build_parser(by_id('dvd')).parse_args(['dvd', '--speed', '500', '--sim', '2', '--area', 'full', '--crop', 'half'])
 check('cli: --speed/--sim и --area/--crop независимы', ns.p_speed == 500 and ns.speed == 2 and ns.p_area == 'full' and ns.area == 'half')
+
 print()
 if fails:
     print('ПРОВАЛЕНО:', ', '.join(fails))
