@@ -76,9 +76,12 @@ def main(argv=None):
     except ValueError:
         raise SystemExit(f'--res: ожидалось разрешение WxH (например 1080x1920), получено {ns.res!r}')
     out = ns.out or f'zalip_{ns.preset}_{ns.seed}.mp4'
-    render_video(preset, params, ns.seed, seconds=ns.seconds, fps=ns.fps, res=(w, h),
-                 ss=ns.ss, area=ns.area, glow=ns.glow, bg=ns.bg, title=ns.title,
-                 counters=ns.counters, speed=ns.speed, sound=ns.sound, out=out)
+    try:
+        render_video(preset, params, ns.seed, seconds=ns.seconds, fps=ns.fps, res=(w, h),
+                     ss=ns.ss, area=ns.area, glow=ns.glow, bg=ns.bg, title=ns.title,
+                     counters=ns.counters, speed=ns.speed, sound=ns.sound, out=out)
+    except RuntimeError as e:  # ffmpeg
+        raise SystemExit(str(e))
 
 if __name__ == '__main__':
     main()

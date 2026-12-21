@@ -14,12 +14,16 @@ def relax_output():
         if hasattr(stream, 'reconfigure'):
             stream.reconfigure(errors='replace')
 
+def find_ffmpeg():
+    ff = shutil.which('ffmpeg')
+    if not ff:
+        raise RuntimeError('ffmpeg не найден в PATH. Установи его (https://ffmpeg.org) и повтори.')
+    return ff
+
 def render_video(preset, params, seed, *, seconds=10, fps=30, res=(1080, 1920), ss=2,
                  area='full', glow=0.55, bg='black', title='', counters=False, speed=1,
                  sound=True, out='out.mp4', quiet=False):
-    ff = shutil.which('ffmpeg')
-    if not ff:
-        sys.exit('ffmpeg не найден в PATH. Установи его (https://ffmpeg.org) и повтори.')
+    ff = find_ffmpeg()
     if not quiet:
         relax_output()
     stage = Stage(audio=Sound(seed) if sound else None, ss=ss)
@@ -66,7 +70,7 @@ def render_video(preset, params, seed, *, seconds=10, fps=30, res=(1080, 1920), 
     if code != 0:
         if os.path.exists(tmp):
             os.remove(tmp)
-        sys.exit(f'ffmpeg (видео) упал с кодом {code}:\n{err}')
+        raise RuntimeError(f'ffmpeg (видео) упал с кодом {code}:\n{err}')
     if not quiet:
         print()
 
@@ -78,7 +82,7 @@ def render_video(preset, params, seed, *, seconds=10, fps=30, res=(1080, 1920), 
              '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', out],
             capture_output=True, text=True)
         if mux.returncode != 0:
-            sys.exit(f'ffmpeg (мукс) упал:\n{mux.stderr}\n(промежуточные файлы сохранены: {tmp}, {wav_path})')
+            raise RuntimeError(f'ffmpeg (мукс) упал:\n{mux.stderr}\n(промежуточные файлы сохранены: {tmp}, {wav_path})')
         os.remove(wav_path)
         os.remove(tmp)
     else:
