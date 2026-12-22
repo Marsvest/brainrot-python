@@ -6,7 +6,7 @@
 #   python compare/compare.py smasher --mp4       # дополнительно кадры из готового MP4
 #   python compare/compare.py smasher --dump 3    # сохранить JS/Python/diff худших кадров
 #
-# JS-версия (ветка main) гоняется в headless Edge/Chrome: страница harness.html рендерит кадры
+# JS-версия (последний коммит main с JS — JS_REF) гоняется в headless Edge/Chrome: страница harness.html рендерит кадры
 # и отдаёт PNG локальному серверу. Зависимостей нет; JS-исходники выгружаются из git сами.
 import os
 import sys
@@ -31,19 +31,20 @@ BROWSERS = [
     r'C:\Program Files (x86)\Google\Chrome\Application\chrome.exe',
 ]
 FONTS = {'/fonts/inter.ttf': 'Inter[opsz,wght].ttf', '/fonts/unbounded.ttf': 'Unbounded[wght].ttf'}
+JS_REF = '1689cd4'   # последний коммит main с JS-версией; дальше ветка — Python-порт
 
 
 def export_js():
-    """src/ + index.html ветки main → compare/js/ (стенду нужны ES-модули оригинала)."""
+    """src/ + index.html JS-оригинала (JS_REF) → compare/js/ (стенду нужны ES-модули оригинала)."""
     if os.path.exists(os.path.join(JS, 'src', 'presets', 'index.js')):
         return
-    files = subprocess.run(['git', 'ls-tree', '-r', '--name-only', 'main', '--', 'src', 'index.html'],
+    files = subprocess.run(['git', 'ls-tree', '-r', '--name-only', JS_REF, '--', 'src', 'index.html'],
                            capture_output=True, text=True, cwd=ROOT).stdout.split()
     for f in files:
         dst = os.path.join(JS, f)
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         with open(dst, 'wb') as fh:
-            fh.write(subprocess.run(['git', 'show', 'main:' + f], capture_output=True, cwd=ROOT).stdout)
+            fh.write(subprocess.run(['git', 'show', JS_REF + ':' + f], capture_output=True, cwd=ROOT).stdout)
 
 
 class Server(http.server.ThreadingHTTPServer):
