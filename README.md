@@ -147,12 +147,12 @@ The difference is the share of frame pixels (in %) where the Python render devia
 | DVD Logo | 0.57 | 0.90 |
 | Comet in Rings | 0.58 | 0.86 |
 | Multipliers x1–x4 | 0.63 | 1.89 |
+| Marble Race | 0.68 | 2.05 |
 | Neon Kaleidoscope | 2.06 | 3.09 |
 | Smasher | 2.27 | 4.76 |
-| Marble Race | 3.33 | 9.03 |
-| **Average across all presets** | **0.64** | **9.03 — worst frame of any preset, not an average** |
+| **Average across all presets** | **0.49** | **4.76 — worst frame of any preset, not an average** |
 
-The max is the worst frame out of 300; frames are compared raw (PNG straight from both renderers — no video compression in the loop). 13 of the 18 presets stay under 1 % even on their worst frame. The remaining gap is concentrated in five presets: Marble Race (9.03), Smasher (4.76), Neon Kaleidoscope (3.09), Pendulum Wave (2.32), Multipliers (1.89). Marble Race start order comes from `sort()` with a random comparator; the exact V8 path (natural run + binary insertion for short arrays) is reproduced in Python and verified against node traces, so its remaining difference is drift after the start, not coloring. Screen shake in the harness is pinned to the same seed as the Python port — otherwise shake frames diverge entirely.
+The max is the worst frame out of 300; frames are compared raw (PNG straight from both renderers — no video compression in the loop). 13 of the 18 presets stay under 1 % even on their worst frame. The remaining gap is concentrated in five presets: Smasher (4.76), Neon Kaleidoscope (3.09), Pendulum Wave (2.32), Marble Race (2.05), Multipliers (1.89). Marble Race start order comes from `sort()` with a random comparator; the exact V8 path for arrays of up to 15 elements (binary insertion sort) is reproduced in Python and verified against Edge traces, so the start order matches and every frame stays under 1 % until the finish shake. Screen shake in the harness is pinned to the same seed as the Python port — otherwise shake frames diverge entirely.
 
 ## How to add your own preset
 
