@@ -15,39 +15,19 @@ def js_round(x):
 def v8_sort(items, rng):
     """Array.prototype.sort с компаратором rng() − 0.5 — как в V8 (для «Гонки шариков»: порядок цветов на старте).
     Результат зависит от того, в каком порядке алгоритм вызывает компаратор, поэтому воспроизведён дословно
-    путь V8 для массивов короче 64 (third_party/v8/builtins/array-sort.tq): естественный прогон CountAndMakeRun,
-    затем BinaryInsertionSort до конца. Эталон — трассы node (v8 13.6), см. test_smoke.py."""
+    путь V8 для коротких массивов (third_party/v8/builtins/array-sort.tq): BinaryInsertionSort — каждый элемент
+    с первого ставится бинарным поиском на место. Эталон — трассы Edge 159 (Chrome/159), см. test_smoke.py."""
+    # shortcut: сверен с Edge для n ≤ 15 (диапазон «Участников» 2–12); с n = 16 V8 сортирует иначе — дописать, если параметр расширят
     a = list(items)
-    n = len(a)
-    if n < 2:
-        return a
-
-    def less(x, y):  # Compare(x, y) < 0
-        return rng() < 0.5
-
-    # прогон с начала: a[0] <= a[1] <= … либо строго убывающий (развёртывается на месте)
-    run = 2
-    descending = less(a[1], a[0])
-    prev = a[1]
-    for i in range(2, n):
-        cur = a[i]
-        if less(cur, prev) != descending:
-            break
-        prev = cur
-        run += 1
-    if descending:
-        a[:run] = a[:run][::-1]
-    # [0, run) уже отсортирован: каждый следующий — бинарным поиском места (устойчиво)
-    for start in range(run, n):
-        left, right = 0, start
-        pivot = a[start]
+    for i in range(1, len(a)):
+        pivot, left, right = a[i], 0, i
         while left < right:
             mid = left + ((right - left) >> 1)
-            if less(pivot, a[mid]):
+            if rng() < 0.5:  # Compare(pivot, a[mid]) < 0
                 right = mid
             else:
                 left = mid + 1
-        for p in range(start, left, -1):
+        for p in range(i, left, -1):
             a[p] = a[p - 1]
         a[left] = pivot
     return a
